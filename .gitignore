@@ -1,0 +1,17 @@
+# Personal data: never commit
+messages.db
+messages.db-*
+*.db
+*.sqlite
+*.sqlite-*
+summaries/
+group_names.json
+*.log
+
+# Local leftovers
+collector.py.disabled
+__pycache__/
+*.pyc
+.DS_Store
+.claude/
+.digest.lock
