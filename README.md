@@ -86,13 +86,95 @@ row in it means something tried to send to WhatsApp and was stopped.
 
 ### 1. Prerequisites
 
-- **OpenClaw** installed and onboarded (`openclaw onboard`), with the gateway running as a service.
-- **WhatsApp linked** to OpenClaw: `openclaw channels login`, then scan the QR code from WhatsApp →
-  Linked devices.
-- An AI model configured in OpenClaw. The agent never answers WhatsApp messages, but OpenClaw expects one.
-- **Python 3.9 or newer** and the **Claude desktop app** (or Claude Code).
-  - macOS: `brew install python`, or `xcode-select --install` for Apple's python3.
-    `setup.sh` prefers Homebrew's python.
+| What | Why |
+| --- | --- |
+| Git and Python 3.9+ | Clone the repo; run the connector and `setup.sh` |
+| Node.js 24+ | Runs OpenClaw. The OpenClaw installer adds it if missing. |
+| OpenClaw + its WhatsApp plugin | Receives the WhatsApp messages |
+| Claude desktop app | Where you ask about your messages |
+| Claude Code CLI (optional) | Only for `summarize_today.py` |
+
+**SQLite needs no install.** Python's `sqlite3` module is built in, and the plugin uses Node's
+built-in `node:sqlite`. You don't need the `sqlite3` command-line tool.
+
+#### a. Git and Python
+
+macOS. Installs Apple's Command Line Tools, which include `git` and `python3`. Or install both
+with Homebrew: `brew install git python`.
+
+```bash
+xcode-select --install
+```
+
+Ubuntu / Debian:
+
+```bash
+sudo apt update && sudo apt install -y git python3
+```
+
+Check that Python's SQLite works. It should print a version like `3.45.1`:
+
+```bash
+python3 -c "import sqlite3; print(sqlite3.sqlite_version)"
+```
+
+#### b. OpenClaw
+
+The official installer works on macOS and Linux. It installs Node if needed, installs OpenClaw,
+and starts onboarding:
+
+```bash
+curl -fsSL https://openclaw.ai/install.sh | bash
+```
+
+During onboarding:
+
+- Install the gateway as a background service. If you skipped it, run
+  `openclaw onboard --install-daemon`.
+- Pick any AI model provider. OpenClaw needs one configured, even though this setup never lets the
+  agent answer WhatsApp messages.
+- Select **WhatsApp** when asked about channels. This installs the WhatsApp plugin.
+
+Already manage Node yourself? You can install with npm instead. On npm 11.15 or older, leave out
+`--allow-scripts=openclaw`.
+
+```bash
+npm install -g openclaw@latest --allow-scripts=openclaw
+```
+
+```bash
+openclaw onboard --install-daemon
+```
+
+More options: https://docs.openclaw.ai/install
+
+#### c. Link WhatsApp
+
+Run this, then on your phone open WhatsApp → Settings → **Linked devices** → **Link a device** and
+scan the QR code:
+
+```bash
+openclaw channels login --channel whatsapp
+```
+
+If the WhatsApp plugin wasn't installed during onboarding, the login command offers to install it.
+You can also install it yourself with `openclaw plugins install @openclaw/whatsapp`.
+
+Confirm the connection. Look for `linked, running, connected`:
+
+```bash
+openclaw channels status --probe
+```
+
+#### d. Claude
+
+- **Claude desktop app** for macOS or Windows: https://claude.ai/download. Sign in with your Claude
+  account.
+- **Claude Code CLI** (optional, only for `summarize_today.py`):
+
+```bash
+curl -fsSL https://claude.ai/install.sh | bash
+```
 
 ### 2. Get the code into `~/WhatsAppArchive`
 
