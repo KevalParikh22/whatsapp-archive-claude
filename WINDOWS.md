@@ -33,6 +33,55 @@ press Enter, and wait for it to finish before the next one.
 
 ---
 
+## Is it safe to run?
+
+Yes for normal use, with a few things to know first. `setup.ps1` is plain text, so you can open it
+in Notepad and read it before running it.
+
+**What it changes** (only in your own Windows user account):
+
+| Change | Backup / undo |
+| --- | --- |
+| OpenClaw settings in `C:\Users\<you>\.openclaw\openclaw.json` | Backed up as `openclaw.json.pre-wa-archive.<date>` first |
+| Links the `wa-archive` plugin from your `WhatsAppArchive` folder | `openclaw plugins uninstall wa-archive` |
+| Turns off "Proactive check" automations | `openclaw cron enable <id>` |
+| Adds one connector entry to Claude's config | Backed up as `claude_desktop_config.json.bak-<date>` first |
+| Creates an empty `group_names.json` | Delete it |
+
+**What it does not do:**
+
+- It doesn't need administrator rights.
+- It doesn't install software or touch system files.
+- It doesn't change your PC's execution policy; `-Bypass` applies to that one run only.
+- It doesn't open network ports or upload your data anywhere.
+- It never sends anything to WhatsApp.
+
+**Safety nets built in:**
+
+- `-DryRun` shows every change without making any.
+- The script stops at the first error.
+- Groups switch to archive mode only **after** it confirms the plugin loaded. If anything fails
+  before that, groups stay mention-only.
+- It's safe to run again: steps that are already done are left as they are.
+
+**Before you run it, know that:**
+
+- **It hasn't been run on a real Windows PC yet.** It passed PowerShell's parser, a full dry run
+  and config tests using PowerShell 7 on Linux. Start with `-DryRun`, and keep the backups until
+  everything works.
+- **The tool restrictions apply to your whole OpenClaw agent, not just WhatsApp.** If you also use
+  OpenClaw for other things, its agent can no longer run shell commands, edit files, send
+  messages or change automations anywhere. That's deliberate: it's what stops the agent from
+  reconfiguring itself.
+- **The gateway restarts once.** WhatsApp disconnects for a moment and reconnects. New messages
+  can take a few minutes to arrive afterwards.
+- **The archive isn't encrypted.** `messages.db` is a normal file in your user folder. Anyone who
+  can sign in to your Windows account can read it, so keep your account password-protected.
+- Only run it on a PC and WhatsApp account you own, and remember that group members' messages are
+  being saved.
+
+---
+
 ## Step 1: Install Git and Python
 
 `winget` comes with Windows 10/11:

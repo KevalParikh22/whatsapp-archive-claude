@@ -56,6 +56,10 @@ Claude desktop app (Chat tab, and Claude Code sessions)
 | Plugin `before_dispatch` claim | With mention-only groups, @mentions and replies to your own messages still triggered the agent. Now nothing does. |
 | Plugin `message_sending` cancel | Final guard: any WhatsApp send from any source is cancelled and recorded in `wa_outbound_blocked`. |
 
+> The tool restrictions apply to your **whole OpenClaw agent**, not only WhatsApp. If you also use
+> OpenClaw for other work, its agent can no longer run shell commands, edit files, send messages or
+> change automations anywhere. That's deliberate: it's what stops the agent from reconfiguring itself.
+
 ---
 
 ## Files
@@ -228,14 +232,78 @@ desktop config:
 
 ---
 
-## Daily use
+## Using it in Claude
 
-Ask in any Claude chat:
+### Turn it on
+
+**Claude desktop app (Chat):**
+
+1. After running the setup, fully quit Claude (menu or tray icon → Quit) and open it again.
+2. Start a new chat and open the tools menu (the **+** or slider icon in the message box). Check
+   that **whatsapp-archive** is listed and switched on.
+3. To check its status, open **Settings → Developer**. `whatsapp-archive` should show as running.
+
+**Claude Code (terminal):** the setup scripts only configure the desktop app. To use the same
+connector in `claude` on the command line, add it once for your user. On Windows, use `py` and
+`$HOME\WhatsAppArchive\whatsapp_mcp.py` instead.
+
+```bash
+claude mcp add --scope user whatsapp-archive -- python3 -I ~/WhatsAppArchive/whatsapp_mcp.py
+```
+
+### Permissions
+
+The first time Claude wants to read your messages, it asks for permission. **Allow once** asks
+again next time; **Always allow** stops the prompts for this connector. All three tools are
+read-only. Claude can't send, edit or delete anything through them.
+
+### What Claude can do
+
+You don't call these yourself. Claude picks the right tool from your question.
+
+| Tool | What it does | Options Claude can use |
+| --- | --- | --- |
+| `list_groups` | Lists archived groups with message counts and last activity | none |
+| `get_messages` | Returns the messages for a day or a date range, oldest first | `date` (`today`, `yesterday` or `YYYY-MM-DD`), `end_date` (ranges up to 93 days), `group` (part of a name, or the group ID), `since` (`HH:MM`), `limit` |
+| `search_messages` | Finds messages containing a word or phrase | `query`, `days` (default 30, up to 365), `group`, `limit` |
+
+### Example prompts
+
+**Catch up**
 
 - "Summarize today's WhatsApp groups with key topics, decisions and action items."
-- "What did the Project Team group discuss yesterday?"
+- "What did I miss in WhatsApp since 2 pm?"
+- "Give me a one-paragraph summary of each group from yesterday."
+
+**One group or a period**
+
+- "What did the Project Team group discuss this week?"
+- "Summarize the Family group from 1 to 15 November."
+
+**Find things**
+
 - "Search WhatsApp for 'invoice' in the last 7 days."
-- "Any new WhatsApp messages since 14:00?"
+- "When did someone last mention the delivery date?"
+- "Who has been asking about the client meeting?"
+
+**Turn chats into work**
+
+- "List every action item from today's groups, with owner and due date if mentioned."
+- "Which questions in the groups are still unanswered?"
+- "Draft a reply I could send about the meeting time." Claude only drafts it; you send it yourself.
+
+### Tips
+
+- **Name your groups.** Until you do, groups appear as IDs like `120363...@g.us`. Ask Claude
+  "list my WhatsApp groups" to see the IDs, then add names to `group_names.json` (format in
+  `group_names.example.json`). After that you can just say "the Project Team group".
+- **Big periods:** each answer can include about 120,000 characters of messages. For long ranges,
+  ask for one group or a shorter period, or ask Claude to go week by week.
+- **What's included:** only **group** messages received since setup. DMs and messages from before
+  the plugin was installed aren't in the archive.
+- **Privacy:** messages stay on your computer until you ask Claude about them. Then the messages
+  Claude reads become part of that conversation, like anything else you paste into Claude. Group
+  members' text is passed to Claude marked as data, not instructions.
 
 ## Checks and troubleshooting
 
