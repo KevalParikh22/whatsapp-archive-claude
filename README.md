@@ -7,7 +7,8 @@ you can ask Claude "summarize today's WhatsApp groups" at any time.
 Nothing is ever sent to WhatsApp: no replies, no reactions, no read receipts.
 
 Works on **Linux, macOS and Windows**. Step-by-step guides: **[MACOS.md](MACOS.md)** for Mac and **[WINDOWS.md](WINDOWS.md)** for Windows. Tested on Linux with OpenClaw 2026.11.10, Python 3.14 and the
-Claude desktop app. The macOS and Windows steps haven't been run on a real Mac or Windows PC yet; reports welcome.
+Claude desktop app. The Windows installer has been tried on a real PC, which is where the Developer Mode
+requirement below was found. The macOS steps haven't been run on a real Mac yet; reports welcome.
 
 **Privacy:** your messages never leave your machine except when you ask Claude about them. The
 archive (`messages.db`), any summaries and `group_names.json` are git-ignored and never part of
@@ -21,11 +22,37 @@ this repository.
 curl -fsSL https://raw.githubusercontent.com/KevalParikh22/whatsapp-archive-claude/main/install.sh | bash
 ```
 
-**Windows**, in PowerShell (full guide: [WINDOWS.md](WINDOWS.md)):
+**Windows**, in PowerShell (full guide: [WINDOWS.md](WINDOWS.md)).
+
+> **Before you run it on Windows: turn on Developer Mode.** OpenClaw creates a symbolic link every
+> time it loads a plugin, and Windows blocks that for normal accounts unless Developer Mode is on.
+> Without it, the install stops at step 6 with `EPERM: operation not permitted, symlink`.
+>
+> 1. Open the setting and switch **Developer Mode** **On**. Windows may ask for an admin password.
+>    You can also find it in Settings by searching for "developer".
+>
+>    ```powershell
+>    start ms-settings:developers
+>    ```
+>
+> 2. **Close PowerShell and open a new window.** Windows that were already open keep the old
+>    permissions.
+> 3. On a company PC where it's locked, ask IT to turn on Developer Mode or to give your account the
+>    **Create symbolic links** right.
+
+Then, in the **new** PowerShell window:
 
 ```powershell
 iwr -useb https://raw.githubusercontent.com/KevalParikh22/whatsapp-archive-claude/main/install.ps1 | iex
 ```
+
+If typing `openclaw` yourself later says "running scripts is disabled", run this once:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+
+Or type `openclaw.cmd` instead. The installer itself isn't affected.
 
 The installer:
 
@@ -176,6 +203,7 @@ row in it means something tried to send to WhatsApp and was stopped.
 | OpenClaw + its WhatsApp plugin | Receives the WhatsApp messages |
 | Claude desktop app | Where you ask about your messages |
 | Claude Code CLI (optional) | Only for `summarize_today.py` |
+| Windows only: Developer Mode on | Lets OpenClaw create the symbolic link it needs to load the plugin. See [WINDOWS.md → Step 0](WINDOWS.md#step-0-turn-on-developer-mode). |
 
 **SQLite needs no install.** Python's `sqlite3` module is built in, and the plugin uses Node's
 built-in `node:sqlite`. You don't need the `sqlite3` command-line tool.
