@@ -399,6 +399,66 @@ Use the format from `group_names.example.json`, for example
 | Claude doesn't show `whatsapp-archive` | Quit Claude from the tray and reopen it. Check `%APPDATA%\Claude\claude_desktop_config.json` has a `whatsapp-archive` entry. If Claude came from the Microsoft Store, check the copy under `%LOCALAPPDATA%\Packages\<Claude package>\LocalCache\Roaming\Claude\` too. |
 | Connector shows an error | Read the logs in `%APPDATA%\Claude\logs\` (`mcp.log` and `mcp-server-whatsapp-archive.log`). |
 | Antivirus blocks something | Allow `node.exe` (OpenClaw) and `python.exe` (the connector). Both only read and write files in your user folder. |
+| Step 4 says Claude is installed, but Claude isn't connected | That's expected: step 4 only checks that the app is installed. The connection to your messages is added in **step 6**, so if step 6 failed, fix that and run the installer again. |
+| `EPERM: operation not permitted, symlink ...` while installing the plugin | See [the section below](#eperm-operation-not-permitted-symlink-during-plugin-install). |
+
+### "EPERM: operation not permitted, symlink" during plugin install
+
+**What it means.** Each time OpenClaw loads a plugin from a folder, it creates a small Windows link
+(a *junction*) inside `C:\Users\<you>\.openclaw\tmp`. Junctions normally don't need admin rights,
+so `EPERM` means something on this PC is denying it. This happens inside OpenClaw before the plugin's
+own code runs, so it isn't a problem with the plugin files.
+
+**Nothing unsafe was left behind.** The setup stops before switching groups to archive mode, so
+groups stay mention-only and OpenClaw isn't reading or archiving them.
+
+**1. Find the cause (2 minutes).** By default the OpenClaw gateway runs as a background Scheduled
+Task with a restricted Windows logon ("S4U"), which can't reach some protected files. To test
+whether that's the cause, run the gateway as yourself instead:
+
+```powershell
+openclaw gateway stop
+```
+
+```powershell
+openclaw gateway run
+```
+
+Leave that window open. In a **new** PowerShell window:
+
+```powershell
+openclaw plugins reload wa-archive
+```
+
+- **If the reload succeeds**, the background task is the cause. Go to step 2.
+- **If it still shows EPERM**, security software is blocking it. Go to step 3.
+
+Close the `gateway run` window when you're done testing.
+
+**2. Fix: run the background task under your normal login.**
+
+1. Open **Task Scheduler**: Start menu → type `Task Scheduler`.
+2. Click **Task Scheduler Library** and find **OpenClaw Gateway**. Right-click it → **Properties**.
+3. On the **General** tab, select **Run only when user is logged on**, then click **OK**. Windows may
+   ask for an administrator password if the task was created from an admin window.
+4. Right-click **OpenClaw Gateway** → **End**, then right-click → **Run**.
+
+The gateway now runs whenever you're signed in to Windows, which is normal for a desktop PC. If you
+later run `openclaw doctor --fix` and the error comes back, repeat this step.
+
+**3. Fix: allow OpenClaw through security software.**
+
+- **Windows Security** → **Virus & threat protection** → **Ransomware protection** → **Controlled
+  folder access**: either turn it off, or use **Allow an app through Controlled folder access** to
+  add `node.exe`. Its path is shown by `(Get-Command node).Source`.
+- **Company PC:** endpoint protection may block links in your user folder. Ask IT to allow `node.exe`
+  for OpenClaw.
+
+**Then run the installer again.** It skips everything already done and finishes the setup:
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/KevalParikh22/whatsapp-archive-claude/main/install.ps1 | iex
+```
 
 ---
 

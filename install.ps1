@@ -134,7 +134,7 @@
                            [bool](Get-ChildItem "$env:LOCALAPPDATA\Packages" -Directory -Filter '*Claude*' -ErrorAction SilentlyContinue) -or
                            (Test-Path "$env:APPDATA\Claude")
         if (-not $claudeInstalled -and $winget) { $claudeInstalled = ((Quiet winget list -e --id Anthropic.Claude).Code -eq 0) }
-        if ($claudeInstalled) { Ok 'Claude desktop app found' }
+        if ($claudeInstalled) { Ok 'Claude desktop app installed (it gets connected to your messages in step 6)' }
         elseif ($winget) { Run winget install -e --id Anthropic.Claude }
         else { Warn 'Install the Claude desktop app from https://claude.ai/download.' }
 

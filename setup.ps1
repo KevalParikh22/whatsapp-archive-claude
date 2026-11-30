@@ -164,7 +164,27 @@ try {
         Write-Host "[dry-run] openclaw plugins install --link `"$pluginDir`" --force"
         Write-Host '[dry-run] openclaw config set plugins.entries.wa-archive.hooks.allowConversationAccess true'
     } else {
-        [void](Invoke-OCChecked plugins install --link $pluginDir --force)
+        $inst = Invoke-OC plugins install --link $pluginDir --force
+        Write-Host $inst.Out.TrimEnd()
+        if ($inst.Code -ne 0) {
+            if ($inst.Out -match '(?i)EPERM' -and $inst.Out -match '(?i)symlink|junction') {
+                Write-Host ''
+                Write-Host 'OpenClaw could not create a Windows junction link while loading the plugin (EPERM).' -ForegroundColor Yellow
+                Write-Host 'This is a Windows permission problem on this PC, not a problem with the plugin files.' -ForegroundColor Yellow
+                Write-Host 'Your groups are still mention-only, so nothing is being read or archived yet.' -ForegroundColor Yellow
+                Write-Host ''
+                Write-Host 'Fix (details: WINDOWS.md > Troubleshooting > "EPERM ... symlink"):'
+                Write-Host '  1. Test: run "openclaw gateway stop", then "openclaw gateway run" and leave that window open.'
+                Write-Host '     In a NEW PowerShell window run: openclaw plugins reload wa-archive'
+                Write-Host '  2. If that works, the background task is the cause: open Task Scheduler, find "OpenClaw Gateway",'
+                Write-Host '     Properties > General > "Run only when user is logged on" > OK. Close the gateway window.'
+                Write-Host '  3. If it still fails, security software is blocking it (Windows Security > Ransomware protection >'
+                Write-Host '     Controlled folder access, or your company antivirus). Allow node.exe or ask IT.'
+                Write-Host '  Then run the installer again.'
+                Die 'Plugin could not be loaded (Windows EPERM creating a junction).'
+            }
+            Die "openclaw plugins install failed (exit $($inst.Code))."
+        }
         Set-OCBatch '[{"path": "plugins.entries.wa-archive.hooks.allowConversationAccess", "value": true}]'
     }
 
