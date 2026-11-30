@@ -22,7 +22,7 @@ run()  { if (( DRY_RUN )); then echo "[dry-run] $*"; else "$@"; fi; }
 # ---------- checks ----------
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [[ "$HERE" == "$ARCHIVE_DIR" ]] || die "Copy this folder to $ARCHIVE_DIR first (the plugin and connector use that path). Found it at $HERE."
-for f in openclaw-plugin/index.js openclaw-plugin/openclaw.plugin.json whatsapp_mcp.py; do
+for f in openclaw-plugin/index.js openclaw-plugin/openclaw.plugin.json whatsapp_mcp.py archive_db.py; do
   [[ -f "$ARCHIVE_DIR/$f" ]] || die "Missing $ARCHIVE_DIR/$f"
 done
 
@@ -146,9 +146,16 @@ sys.exit(0 if ok else 1)' 2>/dev/null; then ok=1; break; fi
   oc config set 'channels.whatsapp.groups["*"].requireMention' false --strict-json
 fi
 
+# ---------- database (same schema the plugin uses; safe to repeat) ----------
+say "Preparing the archive database"
+if (( DRY_RUN )); then
+  echo "[dry-run] $PYTHON -I $ARCHIVE_DIR/archive_db.py init"
+else
+  "$PYTHON" -I "$ARCHIVE_DIR/archive_db.py" init
+fi
+
 # ---------- 6. Claude desktop connector ----------
 say "Adding the whatsapp-archive connector to Claude desktop ($CLAUDE_CONFIG)"
-[[ -f "$ARCHIVE_DIR/group_names.json" ]] || { (( DRY_RUN )) || echo '{}' > "$ARCHIVE_DIR/group_names.json"; }
 "$PYTHON" -I - "$CLAUDE_CONFIG" "$PYTHON" "$ARCHIVE_DIR/whatsapp_mcp.py" "$DRY_RUN" "$STAMP" <<'PY'
 import json, os, shutil, sys
 path, python, server, dry, stamp = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] == "1", sys.argv[5]
@@ -176,10 +183,11 @@ print("Added mcpServers.whatsapp-archive.")
 PY
 
 say "Done$( (( DRY_RUN )) && echo ' (dry run: nothing was changed)')"
+[[ -n "${WA_FROM_INSTALLER:-}" ]] && exit 0
 cat <<EOF
 Next:
   1. Fully quit and reopen the Claude desktop app so it loads the connector.
   2. Send a message in any WhatsApp group, then check it was saved:
-       python3 -c "import sqlite3; print(sqlite3.connect('$ARCHIVE_DIR/messages.db').execute('select count(*) from wa_messages').fetchone())"
+       $PYTHON $ARCHIVE_DIR/archive_db.py status
   3. In a Claude chat ask: "Summarize today's WhatsApp groups."
 EOF

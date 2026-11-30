@@ -39,7 +39,7 @@ $here = (Resolve-Path -LiteralPath $PSScriptRoot).Path.TrimEnd('\')
 if ($here -ne $ArchiveDir.TrimEnd('\')) {
     Die "Put this folder at $ArchiveDir first (the plugin and connector use that path). Found it at $here."
 }
-foreach ($f in @('openclaw-plugin\index.js', 'openclaw-plugin\openclaw.plugin.json', 'whatsapp_mcp.py')) {
+foreach ($f in @('openclaw-plugin\index.js', 'openclaw-plugin\openclaw.plugin.json', 'whatsapp_mcp.py', 'archive_db.py')) {
     if (-not (Test-Path -LiteralPath (Join-Path $ArchiveDir $f))) { Die "Missing $ArchiveDir\$f" }
 }
 
@@ -221,8 +221,16 @@ sys.exit(0 if ok else 1)
     }
 
     # ------------------------------------------------------------ 6. Claude desktop connector
-    $namesFile = Join-Path $ArchiveDir 'group_names.json'
-    if (-not (Test-Path -LiteralPath $namesFile) -and -not $DryRun) { [IO.File]::WriteAllText($namesFile, "{}`n", $Utf8NoBom) }
+    # ------------------------------------------------------------ database (same schema the plugin uses)
+    Say 'Preparing the archive database'
+    $dbTool = Join-Path $ArchiveDir 'archive_db.py'
+    if ($DryRun) { Write-Host "[dry-run] $Python -I $dbTool init" }
+    else {
+        $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try { & $Python -I $dbTool init 2>&1 | ForEach-Object { Write-Host "$_" }; $dbExit = $LASTEXITCODE }
+        finally { $ErrorActionPreference = $old }
+        if ($dbExit -ne 0) { Die 'Could not create the archive database.' }
+    }
 
     # Classic installer: %APPDATA%\Claude. Microsoft Store / MSIX installs keep a private copy
     # under %LOCALAPPDATA%\Packages\<Claude package>\LocalCache\Roaming\Claude, so update it too.
@@ -266,11 +274,12 @@ print("Added mcpServers.whatsapp-archive to " + path)
     }
 
     Say ("Done" + $(if ($DryRun) { ' (dry run: nothing was changed)' } else { '' }))
+    if ($env:WA_FROM_INSTALLER) { return }
     Write-Host @"
 Next:
   1. Quit Claude completely (tray icon > Quit) and open it again so it loads the connector.
   2. Send a message in any WhatsApp group, then check it was saved:
-       & "$Python" -c "import sqlite3; print(sqlite3.connect(r'$ArchiveDir\messages.db').execute('select count(*) from wa_messages').fetchone())"
+       & "$Python" "$ArchiveDir\archive_db.py" status
   3. In a Claude chat ask: "Summarize today's WhatsApp groups."
 "@
 } finally {

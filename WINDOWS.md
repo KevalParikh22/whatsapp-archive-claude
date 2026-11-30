@@ -82,6 +82,44 @@ in Notepad and read it before running it.
 
 ---
 
+## Quick install (one command)
+
+Open **PowerShell** and paste:
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/KevalParikh22/whatsapp-archive-claude/main/install.ps1 | iex
+```
+
+It works through Steps 1–6 below for you:
+
+1. Installs whatever is missing with `winget`: Git, Python, OpenClaw (with Node.js) and the Claude
+   desktop app. Accept winget's license prompts when asked.
+2. Runs OpenClaw onboarding and shows the WhatsApp QR code to scan.
+3. Downloads the project to `C:\Users\<you>\WhatsAppArchive`.
+4. Creates the database, applies the lockdown, installs the plugin and connects Claude.
+5. Also connects Claude Code, if it's installed.
+
+Anything already done is skipped, so it's safe to run again, for example to update. No administrator
+rights are needed. It never closes your PowerShell window, even on errors.
+
+To preview it first without changing anything:
+
+```powershell
+$env:WA_DRY_RUN = '1'; iwr -useb https://raw.githubusercontent.com/KevalParikh22/whatsapp-archive-claude/main/install.ps1 | iex
+```
+
+```powershell
+Remove-Item Env:WA_DRY_RUN
+```
+
+If it stops and says to open a new PowerShell window, that's normal after installing Git or Python.
+Open a new window and run the same command again.
+
+When it finishes, jump to [Step 7: Restart Claude](#step-7-restart-claude). Prefer to do it by hand?
+Follow Steps 1–6 below instead.
+
+---
+
 ## Step 1: Install Git and Python
 
 `winget` comes with Windows 10/11:
@@ -105,7 +143,8 @@ py -3 -c "import sqlite3, sys; print(sys.version.split()[0], 'sqlite', sqlite3.s
 ```
 
 You should see something like `3.12.8 sqlite 3.45.3`. SQLite is built into Python, so there's
-nothing else to install.
+nothing else to install. The setup script creates the database for you; you never have to configure
+it.
 
 <details>
 <summary>No winget, or <code>python</code> opens the Microsoft Store?</summary>
@@ -261,10 +300,11 @@ in the message box).
 2. **Check it was saved:**
 
    ```powershell
-   py -3 -c "import sqlite3, os; db=os.path.expanduser('~/WhatsAppArchive/messages.db'); print(sqlite3.connect(db).execute('select count(*) from wa_messages').fetchone())"
+   py -3 "$HOME\WhatsAppArchive\archive_db.py" status
    ```
 
-   The number should go up with each new group message.
+   It shows how many messages each group has. The count should go up with each new group message,
+   and "Outbound sends blocked" should stay at 0.
 
 3. **Ask Claude** in a new chat:
    - "Which WhatsApp groups do you have access to?"

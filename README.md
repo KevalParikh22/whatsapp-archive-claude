@@ -13,6 +13,39 @@ Claude desktop app. The macOS steps in `setup.sh` haven't been tested on a Mac y
 archive (`messages.db`), any summaries and `group_names.json` are git-ignored and never part of
 this repository.
 
+## Quick start (one command)
+
+**Linux / macOS**, in a terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/KevalParikh22/whatsapp-archive-claude/main/install.sh | bash
+```
+
+**Windows**, in PowerShell (full guide: [WINDOWS.md](WINDOWS.md)):
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/KevalParikh22/whatsapp-archive-claude/main/install.ps1 | iex
+```
+
+The installer:
+
+1. Installs anything missing: Git, Python, OpenClaw (with Node.js), and the Claude desktop app
+   on macOS (Homebrew) or Windows (winget).
+2. Runs OpenClaw onboarding and shows the WhatsApp QR code to scan.
+3. Downloads this project to `~/WhatsAppArchive`.
+4. Creates the database, applies the lockdown, installs the plugin and connects Claude.
+
+Anything already installed is skipped, so it's safe to run again, for example to update.
+
+To see what it would do without changing anything:
+
+- Linux / macOS: add `-s -- --dry-run` after `bash`.
+- Windows: run `$env:WA_DRY_RUN='1'` first.
+
+When it finishes, quit and reopen Claude, then ask "Summarize today's WhatsApp groups."
+
+Prefer to do each step yourself? See [Set up on another machine](#set-up-on-another-machine).
+
 ---
 
 ## How it works
@@ -72,9 +105,28 @@ Claude desktop app (Chat tab, and Claude Code sessions)
 | `group_names.json` | Optional readable names for groups, created by `setup.sh` (git-ignored). Format: see `group_names.example.json`. Use `list_groups` in Claude to find each group's JID. |
 | `setup.sh` | One-command setup for Linux and macOS. |
 | `setup.ps1`, `WINDOWS.md` | Windows setup script and step-by-step guide. |
+| `install.sh`, `install.ps1` | One-command installers (prerequisites + download + setup). |
+| `archive_db.py` | Creates the database (`init`) and shows what's in it (`status`). Run by the setup scripts. |
 | `summarize_today.py` | Optional manual one-off: writes `summaries/YYYY-MM-DD.md` using the `claude` CLI. Not scheduled. |
 
 ### Database
+
+There's nothing to install or configure. SQLite is built into Python and Node.js, and the setup
+script creates the database for you. To create it or check it yourself:
+
+```bash
+python3 ~/WhatsAppArchive/archive_db.py init
+```
+
+```bash
+python3 ~/WhatsAppArchive/archive_db.py status
+```
+
+`init` creates `~/WhatsAppArchive/messages.db` and is safe to run again. `status` shows messages per
+group, last activity, and whether anything tried to send. On Windows, use `py -3` instead of
+`python3`.
+
+Tables:
 
 ```sql
 wa_messages(id, message_key UNIQUE, ts_ms, date_local, chat_jid, group_name,
@@ -311,7 +363,7 @@ You don't call these yourself. Claude picks the right tool from your question.
 | --- | --- |
 | Is WhatsApp connected? | `openclaw channels status --probe` (look for `linked, running, connected`) |
 | Is the plugin loaded? | `openclaw plugins inspect wa-archive --runtime --json` (expect `before_dispatch`, `message_received`, `message_sending`) |
-| How many messages are saved? | `python3 -c "import sqlite3;print(sqlite3.connect('$HOME/WhatsAppArchive/messages.db').execute('select count(*) from wa_messages').fetchone())"` |
+| How many messages are saved? | `python3 ~/WhatsAppArchive/archive_db.py status` (messages per group, last activity, and whether anything tried to send) |
 | Did the agent run on a message? | In the gateway log, a handled message shows `cause=completed:before_dispatch_handled`. Logs are in `~/.openclaw/logs/`. |
 | Connector errors in the Claude app | Linux: `~/.config/Claude/logs/`; macOS: `~/Library/Logs/Claude/`. Look at `mcp.log` and `mcp-server-whatsapp-archive.log`. |
 
