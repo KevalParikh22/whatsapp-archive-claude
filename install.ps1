@@ -78,6 +78,18 @@
         if ($DryRun) { Write-Host '(dry run: nothing will be installed or changed)' -ForegroundColor Yellow }
         $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
 
+        # Heads-up: OpenClaw needs to create a symbolic link when it loads the plugin (step 6), which
+        # Windows only allows with Developer Mode on. setup.ps1 tests this for real before changing anything.
+        if ($env:OS -eq 'Windows_NT') {
+            $devKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+            $devMode = (Get-ItemProperty -Path $devKey -Name AllowDevelopmentWithoutDevLicense -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense -eq 1
+            if (-not $devMode) {
+                Warn 'Developer Mode looks OFF. Step 6 needs it (OpenClaw creates a symbolic link to load the plugin).'
+                Write-Host '      Turn it on now while this runs:  start ms-settings:developers  > Developer Mode: On.'
+                Write-Host '      If step 6 then says links are blocked, open a NEW PowerShell window and run this installer again.'
+            } else { Ok 'Developer Mode is on (needed for step 6)' }
+        }
+
         # ------------------------------------------------------------ 1. Git + Python
         Say '1/6 Git and Python 3.9+'
         if (-not (Get-Command git.exe -ErrorAction SilentlyContinue)) {
@@ -179,6 +191,15 @@
         Write-Host '  1. Quit Claude completely (tray icon > Quit) and open it again.'
         Write-Host "  2. Send a message in a WhatsApp group, then check:  & `"$Python`" `"$ArchiveDir\archive_db.py`" status"
         Write-Host "  3. Ask Claude: `"Summarize today's WhatsApp groups.`""
+        # Typing 'openclaw' yourself runs npm's openclaw.ps1, which a Restricted execution policy blocks.
+        # This installer avoids it by calling openclaw.cmd; offer the one-time fix for manual use.
+        $policy = "$(Get-ExecutionPolicy)"
+        if ($policy -in @('Restricted', 'AllSigned', 'Undefined')) {
+            Write-Host ''
+            Write-Host "Tip: PowerShell's execution policy ($policy) blocks typing 'openclaw' commands yourself." -ForegroundColor Yellow
+            Write-Host '  Allow local scripts for your account (one time):  Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned'
+            Write-Host "  Or type 'openclaw.cmd' instead of 'openclaw'."
+        }
     } catch {
         Write-Host ''
         Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red

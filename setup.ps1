@@ -129,6 +129,53 @@ $status = Invoke-OC channels status
 if ($status.Out -match '(?i)whatsapp.*linked') { Write-Host 'WhatsApp is linked.' }
 else { Warn "WhatsApp does not look linked yet. Run 'openclaw channels login --channel whatsapp' and scan the QR code, then re-run this script." }
 
+# OpenClaw creates a symbolic link (node_modules\openclaw) every time it loads a plugin from a folder.
+# Windows only lets normal accounts create symlinks when Developer Mode is on (or from an elevated
+# window), so test that up front, before anything is changed.
+function Test-SymlinkAllowed {
+    $base   = [IO.Path]::GetTempPath()
+    $id     = [guid]::NewGuid().ToString('N')
+    $target = Join-Path $base "wa-symlink-target-$id"   # empty folder made just for this test
+    $link   = Join-Path $base "wa-symlink-test-$id"
+    [void](New-Item -ItemType Directory -Path $target)
+    $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try {
+        # Test with Node (the runtime OpenClaw uses); Windows PowerShell 5.1's own New-Item may not
+        # honour Developer Mode. Fall back to Python, which does.
+        $node = Get-Command node.exe -ErrorAction SilentlyContinue
+        if (-not $node) { $node = Get-Command node -ErrorAction SilentlyContinue }
+        if ($node) { & $node.Source -e "require('fs').symlinkSync(process.argv[1], process.argv[2], 'dir')" $target $link 2>$null | Out-Null }
+        else { & $Python -I -c "import os, sys; os.symlink(sys.argv[1], sys.argv[2], target_is_directory=True)" $target $link 2>$null | Out-Null }
+        return [bool](Test-Path -LiteralPath $link)
+    } catch {
+        return $false
+    } finally {
+        $ErrorActionPreference = $old
+        # Delete only the link itself (never follow it), then the empty test folder.
+        try { if (Test-Path -LiteralPath $link) { [IO.Directory]::Delete($link) } } catch {}
+        try { [IO.Directory]::Delete($target) } catch {}
+    }
+}
+function Show-SymlinkHelp {
+    Write-Host ''
+    Write-Host 'Windows is not allowing symbolic links for your account. OpenClaw needs one to load the archive plugin.' -ForegroundColor Yellow
+    Write-Host ''
+    Write-Host 'Fix (one time):'
+    Write-Host '  1. Turn on Developer Mode. Run:  start ms-settings:developers'
+    Write-Host '     and switch "Developer Mode" On. (Or: Settings > search "developer" > For developers.)'
+    Write-Host '  2. Close this window and open a NEW PowerShell window. Open windows keep the old permissions.'
+    Write-Host '  3. In the new window run:  openclaw gateway restart'
+    Write-Host '  4. Run the installer again.'
+    Write-Host ''
+    Write-Host 'Company PC and Developer Mode is locked? Ask IT to turn it on, or to give your account the'
+    Write-Host '"Create symbolic links" right. Details: WINDOWS.md > Troubleshooting > "EPERM ... symlink".'
+}
+
+Say 'Checking Windows allows symbolic links (needed to load the plugin)'
+if (Test-SymlinkAllowed) { Write-Host 'Symbolic links are allowed.' }
+elseif ($DryRun) { Show-SymlinkHelp; Warn 'Symbolic links are blocked: the real run would stop here.' }
+else { Show-SymlinkHelp; Die 'Symbolic links are blocked. Nothing has been changed yet.' }
+
 try {
     # ------------------------------------------------------------ 1. backup
     Say 'Backing up OpenClaw config'
@@ -168,20 +215,13 @@ try {
         Write-Host $inst.Out.TrimEnd()
         if ($inst.Code -ne 0) {
             if ($inst.Out -match '(?i)EPERM' -and $inst.Out -match '(?i)symlink|junction') {
-                Write-Host ''
-                Write-Host 'OpenClaw could not create a Windows junction link while loading the plugin (EPERM).' -ForegroundColor Yellow
-                Write-Host 'This is a Windows permission problem on this PC, not a problem with the plugin files.' -ForegroundColor Yellow
+                Show-SymlinkHelp
                 Write-Host 'Your groups are still mention-only, so nothing is being read or archived yet.' -ForegroundColor Yellow
                 Write-Host ''
-                Write-Host 'Fix (details: WINDOWS.md > Troubleshooting > "EPERM ... symlink"):'
-                Write-Host '  1. Test: run "openclaw gateway stop", then "openclaw gateway run" and leave that window open.'
-                Write-Host '     In a NEW PowerShell window run: openclaw plugins reload wa-archive'
-                Write-Host '  2. If that works, the background task is the cause: open Task Scheduler, find "OpenClaw Gateway",'
-                Write-Host '     Properties > General > "Run only when user is logged on" > OK. Close the gateway window.'
-                Write-Host '  3. If it still fails, security software is blocking it (Windows Security > Ransomware protection >'
-                Write-Host '     Controlled folder access, or your company antivirus). Allow node.exe or ask IT.'
-                Write-Host '  Then run the installer again.'
-                Die 'Plugin could not be loaded (Windows EPERM creating a junction).'
+                Write-Host 'Already did all that? Then security software or the gateway task is blocking it:'
+                Write-Host '  - Windows Security > Ransomware protection > Controlled folder access: allow node.exe (or ask IT).'
+                Write-Host '  - Last resort: see WINDOWS.md > Troubleshooting for running the gateway under your own login.'
+                Die 'Plugin could not be loaded (Windows EPERM creating a symbolic link).'
             }
             Die "openclaw plugins install failed (exit $($inst.Code))."
         }

@@ -25,6 +25,8 @@ is only the Windows steps.
 - Windows 10 (version 1809 or later) or Windows 11, with permission to install apps.
 - Your phone with WhatsApp, to scan a QR code once.
 - A Claude account (claude.ai).
+- **Developer Mode** switched on. It's a Windows setting that lets OpenClaw create the symbolic link
+  it needs to load the plugin. [Step 0](#step-0-turn-on-developer-mode) shows how.
 - About 20 minutes.
 
 All commands go in **PowerShell**. Open it with: Start menu → type `PowerShell` → **Windows
@@ -50,7 +52,7 @@ in Notepad and read it before running it.
 
 **What it does not do:**
 
-- It doesn't need administrator rights.
+- The scripts don't need administrator rights. Switching on Developer Mode may ask for an admin password once.
 - It doesn't install software or touch system files.
 - It doesn't change your PC's execution policy; `-Bypass` applies to that one run only.
 - It doesn't open network ports or upload your data anywhere.
@@ -73,6 +75,10 @@ in Notepad and read it before running it.
   OpenClaw for other things, its agent can no longer run shell commands, edit files, send
   messages or change automations anywhere. That's deliberate: it's what stops the agent from
   reconfiguring itself.
+- **It needs Windows Developer Mode on.** Developer Mode lets programs you run create symbolic links
+  without administrator rights, which OpenClaw needs to load plugins from a folder. It also allows
+  installing apps from outside the Microsoft Store. Leave it on: if it's switched off later, the
+  plugin stops loading the next time the gateway restarts.
 - **The gateway restarts once.** WhatsApp disconnects for a moment and reconnects. New messages
   can take a few minutes to arrive afterwards.
 - **The archive isn't encrypted.** `messages.db` is a normal file in your user folder. Anyone who
@@ -84,7 +90,11 @@ in Notepad and read it before running it.
 
 ## Quick install (one command)
 
-Open **PowerShell** and paste:
+**First, turn on Developer Mode** ([Step 0](#step-0-turn-on-developer-mode)), then open a **new**
+PowerShell window. Without it, the install stops at step 6 with a "symbolic links" message; it
+changes nothing before stopping.
+
+Then paste:
 
 ```powershell
 iwr -useb https://raw.githubusercontent.com/KevalParikh22/whatsapp-archive-claude/main/install.ps1 | iex
@@ -99,8 +109,9 @@ It works through Steps 1–6 below for you:
 4. Creates the database, applies the lockdown, installs the plugin and connects Claude.
 5. Also connects Claude Code, if it's installed.
 
-Anything already done is skipped, so it's safe to run again, for example to update. No administrator
-rights are needed. It never closes your PowerShell window, even on errors.
+Anything already done is skipped, so it's safe to run again, for example to update. The installer
+itself doesn't need administrator rights (switching on Developer Mode may ask for an admin password
+once). It never closes your PowerShell window, even on errors.
 
 To preview it first without changing anything:
 
@@ -117,6 +128,28 @@ Open a new window and run the same command again.
 
 When it finishes, jump to [Step 7: Restart Claude](#step-7-restart-claude). Prefer to do it by hand?
 Follow Steps 1–6 below instead.
+
+---
+
+## Step 0: Turn on Developer Mode
+
+OpenClaw creates a *symbolic link* every time it loads a plugin from a folder. Windows only allows
+that for normal accounts when **Developer Mode** is on. Without it, plugin loading fails with
+`EPERM: operation not permitted, symlink`.
+
+1. Open the setting directly:
+
+   ```powershell
+   start ms-settings:developers
+   ```
+
+   Or: Settings → search for "developer" → **For developers**.
+2. Switch **Developer Mode** **On** and confirm. Windows may ask for an administrator password.
+3. **Close PowerShell and open a new window.** Windows that were already open keep the old
+   permissions.
+
+On a company PC where this is locked, ask IT to turn on Developer Mode, or to give your account the
+**Create symbolic links** right.
 
 ---
 
@@ -192,11 +225,19 @@ If you skipped the service during onboarding, install it now:
 openclaw gateway install
 ```
 
-If PowerShell says **"running scripts is disabled on this system"**, use npm's `openclaw.cmd`
-instead of `openclaw` for every OpenClaw command. You don't need to change the execution policy:
+If PowerShell says **"running scripts is disabled on this system"** when you type `openclaw`, its
+execution policy is blocking npm's `openclaw.ps1` wrapper. The installer isn't affected, because it
+calls `openclaw.cmd` directly. To type `openclaw` yourself, either allow local scripts for your
+account (one time):
 
 ```powershell
-& "$env:APPDATA\npm\openclaw.cmd" --version
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+
+or type `openclaw.cmd` instead of `openclaw`, which the policy doesn't block:
+
+```powershell
+openclaw.cmd --version
 ```
 
 ---
@@ -390,7 +431,7 @@ Use the format from `group_names.example.json`, for example
 | Problem | Fix |
 | --- | --- |
 | `openclaw` is not recognized | Open a new PowerShell window. Still missing? Run it by full path: `& "$env:APPDATA\npm\openclaw.cmd" --version`. |
-| "running scripts is disabled" | Use `openclaw.cmd` (Step 2), and always run `setup.ps1` with `-ExecutionPolicy Bypass` as shown. |
+| "running scripts is disabled" | Run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once, or type `openclaw.cmd` instead of `openclaw` (Step 2). Always run `setup.ps1` with `-ExecutionPolicy Bypass` as shown. |
 | `python` opens the Microsoft Store | Turn off the App execution aliases (Step 1), or use `py -3`. |
 | Gateway not running | `openclaw gateway status --json`, then `openclaw gateway install`. In Task Scheduler, check that **OpenClaw Gateway** is enabled. |
 | WhatsApp not connected | `openclaw channels status --probe`. If it isn't linked, run `openclaw channels login --channel whatsapp` again. |
@@ -404,61 +445,47 @@ Use the format from `group_names.example.json`, for example
 
 ### "EPERM: operation not permitted, symlink" during plugin install
 
-**What it means.** Each time OpenClaw loads a plugin from a folder, it creates a small Windows link
-(a *junction*) inside `C:\Users\<you>\.openclaw\tmp`. Junctions normally don't need admin rights,
-so `EPERM` means something on this PC is denying it. This happens inside OpenClaw before the plugin's
-own code runs, so it isn't a problem with the plugin files.
+**What it means.** Each time OpenClaw loads a plugin from a folder, it creates a symbolic link
+(`node_modules\openclaw`) inside `C:\Users\<you>\.openclaw\tmp`. Windows blocks that for normal
+accounts unless **Developer Mode** is on. This happens inside OpenClaw before the plugin's own code
+runs, so it isn't a problem with the plugin files.
 
-**Nothing unsafe was left behind.** The setup stops before switching groups to archive mode, so
-groups stay mention-only and OpenClaw isn't reading or archiving them.
+`setup.ps1` now tests this before changing anything. If links are blocked, it stops with this advice.
+Groups stay mention-only, so OpenClaw isn't reading or archiving them.
 
-**1. Find the cause (2 minutes).** By default the OpenClaw gateway runs as a background Scheduled
-Task with a restricted Windows logon ("S4U"), which can't reach some protected files. To test
-whether that's the cause, run the gateway as yourself instead:
+**1. Turn on Developer Mode.** This was the fix on a real Windows PC.
 
-```powershell
-openclaw gateway stop
-```
+1. Run `start ms-settings:developers` and switch **Developer Mode** **On**. See
+   [Step 0](#step-0-turn-on-developer-mode).
+2. **Close PowerShell and open a new window.** Already-open windows keep the old permissions.
+3. Restart the gateway so it picks up the change too:
 
-```powershell
-openclaw gateway run
-```
+   ```powershell
+   openclaw gateway restart
+   ```
 
-Leave that window open. In a **new** PowerShell window:
+4. Run the installer again. It skips everything already done:
 
-```powershell
-openclaw plugins reload wa-archive
-```
+   ```powershell
+   iwr -useb https://raw.githubusercontent.com/KevalParikh22/whatsapp-archive-claude/main/install.ps1 | iex
+   ```
 
-- **If the reload succeeds**, the background task is the cause. Go to step 2.
-- **If it still shows EPERM**, security software is blocking it. Go to step 3.
+**2. Company PC with Developer Mode locked.** Ask IT to turn it on, or to give your account the
+**Create symbolic links** right: Local Security Policy → User Rights Assignment → *Create symbolic
+links*.
 
-Close the `gateway run` window when you're done testing.
+**3. Still EPERM with Developer Mode on?** Then something else is blocking it:
 
-**2. Fix: run the background task under your normal login.**
+- **Security software.** Go to Windows Security → Virus & threat protection → Ransomware protection
+  → **Controlled folder access**, and allow `node.exe` (its path is shown by
+  `(Get-Command node).Source`). On a company PC, ask IT.
+- **The gateway's background task (last resort).** The gateway runs as a Scheduled Task with a
+  restricted logon. To test whether that's the cause:
+  1. Run `openclaw gateway stop`, then `openclaw gateway run`, and leave that window open.
+  2. In a **new** window, run `openclaw plugins reload wa-archive`.
 
-1. Open **Task Scheduler**: Start menu → type `Task Scheduler`.
-2. Click **Task Scheduler Library** and find **OpenClaw Gateway**. Right-click it → **Properties**.
-3. On the **General** tab, select **Run only when user is logged on**, then click **OK**. Windows may
-   ask for an administrator password if the task was created from an admin window.
-4. Right-click **OpenClaw Gateway** → **End**, then right-click → **Run**.
-
-The gateway now runs whenever you're signed in to Windows, which is normal for a desktop PC. If you
-later run `openclaw doctor --fix` and the error comes back, repeat this step.
-
-**3. Fix: allow OpenClaw through security software.**
-
-- **Windows Security** → **Virus & threat protection** → **Ransomware protection** → **Controlled
-  folder access**: either turn it off, or use **Allow an app through Controlled folder access** to
-  add `node.exe`. Its path is shown by `(Get-Command node).Source`.
-- **Company PC:** endpoint protection may block links in your user folder. Ask IT to allow `node.exe`
-  for OpenClaw.
-
-**Then run the installer again.** It skips everything already done and finishes the setup:
-
-```powershell
-iwr -useb https://raw.githubusercontent.com/KevalParikh22/whatsapp-archive-claude/main/install.ps1 | iex
-```
+  If that works, open Task Scheduler, find **OpenClaw Gateway**, and go to Properties → General →
+  **Run only when user is logged on** → OK. Then right-click it → End, then Run.
 
 ---
 
