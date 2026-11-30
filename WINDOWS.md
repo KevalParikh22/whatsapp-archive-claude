@@ -277,6 +277,51 @@ in the message box).
 
 ---
 
+## Optional: use it in Claude Code (terminal)
+
+`setup.ps1` only connects the Claude **desktop app**. To ask about your messages from
+**Claude Code** in PowerShell too, register the same connector once for your Windows user.
+
+1. Install Claude Code if you don't have it, then open a new PowerShell window:
+
+   ```powershell
+   irm https://claude.ai/install.ps1 | iex
+   ```
+
+2. Add the connector. `--scope user` makes it available in every folder:
+
+   ```powershell
+   claude mcp add --scope user whatsapp-archive '--' py -3 -I "$HOME\WhatsAppArchive\whatsapp_mcp.py"
+   ```
+
+   `'--'` is quoted on purpose: older Windows PowerShell can swallow a bare `--` before it reaches
+   `claude`. Everything after it is the command that starts the connector.
+
+   If `py` isn't available (Python installed without the launcher), use the full path to
+   `python.exe` instead:
+
+   ```powershell
+   $py = (Get-Command python.exe).Source
+   claude mcp add --scope user whatsapp-archive '--' $py -I "$HOME\WhatsAppArchive\whatsapp_mcp.py"
+   ```
+
+3. Check it. `whatsapp-archive` should show **Connected**:
+
+   ```powershell
+   claude mcp list
+   ```
+
+4. Start `claude` and ask, for example, "Summarize today's WhatsApp groups." Approve the tool when
+   asked. Inside Claude Code, `/mcp` shows the connector and its tools.
+
+To remove it later:
+
+```powershell
+claude mcp remove whatsapp-archive --scope user
+```
+
+---
+
 ## Everyday use
 
 Ask Claude in any chat:
@@ -352,7 +397,13 @@ Then quit and reopen Claude if `whatsapp_mcp.py` changed.
    notepad "$env:APPDATA\Claude\claude_desktop_config.json"
    ```
 
-4. Optional: delete `C:\Users\<you>\WhatsAppArchive`. This **permanently deletes the saved
+4. If you added it to Claude Code, remove it there too:
+
+   ```powershell
+   claude mcp remove whatsapp-archive --scope user
+   ```
+
+5. Optional: delete `C:\Users\<you>\WhatsAppArchive`. This **permanently deletes the saved
    messages**.
 
 Your previous OpenClaw config is saved as `C:\Users\<you>\.openclaw\openclaw.json.pre-wa-archive.*`.
