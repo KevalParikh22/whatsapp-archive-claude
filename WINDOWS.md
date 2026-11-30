@@ -1,0 +1,340 @@
+# Windows setup guide
+
+This guide takes you from a fresh Windows 10 or 11 PC to asking Claude about your WhatsApp group
+messages. Everything runs on your own PC.
+
+When you're done:
+
+- **OpenClaw** runs in the background, linked to your WhatsApp like WhatsApp Web.
+- Every WhatsApp **group** message is saved to `C:\Users\<you>\WhatsAppArchive\messages.db`.
+- OpenClaw is locked down, so it **never replies, reacts or sends anything** on WhatsApp.
+- The **Claude desktop app** can read the saved messages, so you can ask things like
+  "Summarize today's WhatsApp groups."
+
+How it works and why each lockdown setting exists is covered in [README.md](README.md). This guide
+is only the Windows steps.
+
+> **Note:** these steps were written from OpenClaw's Windows documentation and the tested
+> Linux setup. They haven't yet been run end to end on a Windows PC. If something differs on
+> your machine, see [Troubleshooting](#troubleshooting).
+
+---
+
+## What you need
+
+- Windows 10 (version 1809 or later) or Windows 11, with permission to install apps.
+- Your phone with WhatsApp, to scan a QR code once.
+- A Claude account (claude.ai).
+- About 20 minutes.
+
+All commands go in **PowerShell**. Open it with: Start menu → type `PowerShell` → **Windows
+PowerShell**. You don't need "Run as administrator" unless a step says so. Paste each command,
+press Enter, and wait for it to finish before the next one.
+
+---
+
+## Step 1: Install Git and Python
+
+`winget` comes with Windows 10/11:
+
+```powershell
+winget install -e --id Git.Git
+```
+
+```powershell
+winget install -e --id Python.Python.3.12
+```
+
+**Close PowerShell and open a new window** so it picks up the new programs. Then check both:
+
+```powershell
+git --version
+```
+
+```powershell
+py -3 -c "import sqlite3, sys; print(sys.version.split()[0], 'sqlite', sqlite3.sqlite_version)"
+```
+
+You should see something like `3.12.8 sqlite 3.45.3`. SQLite is built into Python, so there's
+nothing else to install.
+
+<details>
+<summary>No winget, or <code>python</code> opens the Microsoft Store?</summary>
+
+- Install Python from https://www.python.org/downloads/windows/. On the first installer screen,
+  tick **"Add python.exe to PATH"**.
+- Install Git from https://git-scm.com/download/win and keep the default options.
+- If typing `python` opens the Microsoft Store, go to Settings → Apps → Advanced app settings →
+  **App execution aliases** and turn off `python.exe` and `python3.exe`. The setup script uses
+  the real Python either way.
+
+</details>
+
+---
+
+## Step 2: Install OpenClaw
+
+Run OpenClaw's official Windows installer. It installs Node.js if needed, installs OpenClaw, then
+starts setup ("onboarding"):
+
+```powershell
+iwr -useb https://openclaw.ai/install.ps1 | iex
+```
+
+During onboarding:
+
+1. **Install the gateway as a service.** It runs in the background as a Windows Scheduled Task.
+2. **Pick any AI model provider.** OpenClaw needs one configured, even though this setup never lets
+   it answer WhatsApp messages.
+3. **Select WhatsApp** when asked about channels. This installs the WhatsApp plugin.
+
+Close PowerShell, open a new window, and check it:
+
+```powershell
+openclaw --version
+```
+
+```powershell
+openclaw gateway status
+```
+
+If you skipped the service during onboarding, install it now:
+
+```powershell
+openclaw gateway install
+```
+
+If PowerShell says **"running scripts is disabled on this system"**, use npm's `openclaw.cmd`
+instead of `openclaw` for every OpenClaw command. You don't need to change the execution policy:
+
+```powershell
+& "$env:APPDATA\npm\openclaw.cmd" --version
+```
+
+---
+
+## Step 3: Link WhatsApp
+
+```powershell
+openclaw channels login --channel whatsapp
+```
+
+A QR code appears. On your phone, open WhatsApp → **Settings** → **Linked devices** → **Link a
+device**, and scan it.
+
+Check the connection. You should see `linked, running, connected`:
+
+```powershell
+openclaw channels status --probe
+```
+
+---
+
+## Step 4: Install the Claude desktop app
+
+Download Claude for Windows from https://claude.ai/download, install it and sign in.
+
+---
+
+## Step 5: Get this project into your user folder
+
+The folder **must** be `C:\Users\<you>\WhatsAppArchive`, because the plugin and the connector both
+use that path:
+
+```powershell
+git clone https://github.com/KevalParikh22/whatsapp-archive-claude.git "$HOME\WhatsAppArchive"
+```
+
+<details>
+<summary>Downloaded the ZIP from GitHub instead?</summary>
+
+1. Extract it, rename the extracted folder to `WhatsAppArchive`, and move it into `C:\Users\<you>\`.
+2. Unblock the files, because Windows marks downloaded scripts as untrusted:
+
+```powershell
+Get-ChildItem -Recurse "$HOME\WhatsAppArchive" | Unblock-File
+```
+
+</details>
+
+---
+
+## Step 6: Run the setup script
+
+First a **dry run**. It checks everything and shows what it would change, without changing
+anything:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$HOME\WhatsAppArchive\setup.ps1" -DryRun
+```
+
+If that ends with `Done (dry run: nothing was changed)`, run it for real:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$HOME\WhatsAppArchive\setup.ps1"
+```
+
+`-ExecutionPolicy Bypass` applies to this one run only. It doesn't change your PC's settings.
+
+What the script does:
+
+1. Backs up `C:\Users\<you>\.openclaw\openclaw.json` to `openclaw.json.pre-wa-archive.<date>`.
+2. Locks OpenClaw down on WhatsApp:
+   - DMs off, read receipts off, reactions off, automatic replies off.
+   - Shell, automation, sending and file-writing tools denied for the agent.
+   - Groups stay mention-only for now.
+3. Installs the `wa-archive` plugin from `WhatsAppArchive\openclaw-plugin`.
+4. Turns off any "Proactive check" automation, which could otherwise message you.
+5. Restarts the gateway and **checks that the plugin loaded**. Only then does it switch groups to
+   archive mode, where every message is saved and the agent never runs. If the plugin didn't load,
+   the script stops and groups stay mention-only.
+6. Adds the `whatsapp-archive` connector to Claude's config, after a backup:
+   - `%APPDATA%\Claude\claude_desktop_config.json`
+   - also the Microsoft Store copy of that file, if one exists
+
+---
+
+## Step 7: Restart Claude
+
+Closing the window isn't enough. **Quit** Claude from the system tray: right-click the Claude
+icon near the clock → **Quit**. Then open it again.
+
+To check the connector loaded, open **Settings → Developer** in Claude. `whatsapp-archive` should
+show as running. You can also start a new chat and open the tools menu (the **+** or slider icon
+in the message box).
+
+---
+
+## Step 8: Test it end to end
+
+1. **Send a message** in any WhatsApp group, from your phone or ask someone. Wait a minute.
+
+2. **Check it was saved:**
+
+   ```powershell
+   py -3 -c "import sqlite3, os; db=os.path.expanduser('~/WhatsAppArchive/messages.db'); print(sqlite3.connect(db).execute('select count(*) from wa_messages').fetchone())"
+   ```
+
+   The number should go up with each new group message.
+
+3. **Ask Claude** in a new chat:
+   - "Which WhatsApp groups do you have access to?"
+   - "Show me today's WhatsApp messages."
+   - "Summarize today's WhatsApp groups with key topics, decisions and action items."
+
+   The first time, Claude asks for permission to use the tool. Choose **Always allow**.
+
+4. **Confirm nothing was sent.** No reply, reaction or blue tick should appear in the group.
+
+---
+
+## Everyday use
+
+Ask Claude in any chat:
+
+- "Summarize today's WhatsApp groups."
+- "What did the Project Team group discuss yesterday?"
+- "Search WhatsApp for 'invoice' in the last 7 days."
+- "Any new WhatsApp messages since 2 pm?"
+
+### Give groups readable names
+
+Groups show as IDs like `120363...@g.us` until you name them. Ask Claude "list my WhatsApp groups"
+to see the IDs. Then edit the names file:
+
+```powershell
+notepad "$HOME\WhatsAppArchive\group_names.json"
+```
+
+Use the format from `group_names.example.json`, for example
+`{ "120363000000000000@g.us": "Project Team" }`. Save, and Claude uses the new names right away.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| `openclaw` is not recognized | Open a new PowerShell window. Still missing? Run it by full path: `& "$env:APPDATA\npm\openclaw.cmd" --version`. |
+| "running scripts is disabled" | Use `openclaw.cmd` (Step 2), and always run `setup.ps1` with `-ExecutionPolicy Bypass` as shown. |
+| `python` opens the Microsoft Store | Turn off the App execution aliases (Step 1), or use `py -3`. |
+| Gateway not running | `openclaw gateway status --json`, then `openclaw gateway install`. In Task Scheduler, check that **OpenClaw Gateway** is enabled. |
+| WhatsApp not connected | `openclaw channels status --probe`. If it isn't linked, run `openclaw channels login --channel whatsapp` again. |
+| Setup says the plugin didn't load | `openclaw plugins inspect wa-archive --runtime --json` should list `before_dispatch`, `message_received` and `message_sending`. Fix the reported error, then re-run `setup.ps1`. |
+| No messages saved | Right after a gateway restart, WhatsApp can take a few minutes to deliver to linked devices. Check `openclaw channels status --probe`. Only **group** messages are saved, not DMs. |
+| Claude doesn't show `whatsapp-archive` | Quit Claude from the tray and reopen it. Check `%APPDATA%\Claude\claude_desktop_config.json` has a `whatsapp-archive` entry. If Claude came from the Microsoft Store, check the copy under `%LOCALAPPDATA%\Packages\<Claude package>\LocalCache\Roaming\Claude\` too. |
+| Connector shows an error | Read the logs in `%APPDATA%\Claude\logs\` (`mcp.log` and `mcp-server-whatsapp-archive.log`). |
+| Antivirus blocks something | Allow `node.exe` (OpenClaw) and `python.exe` (the connector). Both only read and write files in your user folder. |
+
+---
+
+## Updating
+
+```powershell
+cd "$HOME\WhatsAppArchive"; git pull
+```
+
+```powershell
+openclaw plugins reload wa-archive
+```
+
+Then quit and reopen Claude if `whatsapp_mcp.py` changed.
+
+## Undo / uninstall
+
+1. **Set groups back to mention-only** first, so the agent can't start reading groups once the
+   plugin is gone:
+
+   ```powershell
+   '[{"path":"channels.whatsapp.groups[\"*\"].requireMention","value":true}]' | Out-File -Encoding ascii "$env:TEMP\wa-undo.json"
+   openclaw config set --batch-file "$env:TEMP\wa-undo.json"
+   ```
+
+2. Remove the plugin and restart the gateway:
+
+   ```powershell
+   openclaw plugins uninstall wa-archive
+   openclaw gateway restart
+   ```
+
+3. Remove the `"whatsapp-archive"` entry from Claude's config, then quit and reopen Claude:
+
+   ```powershell
+   notepad "$env:APPDATA\Claude\claude_desktop_config.json"
+   ```
+
+4. Optional: delete `C:\Users\<you>\WhatsAppArchive`. This **permanently deletes the saved
+   messages**.
+
+Your previous OpenClaw config is saved as `C:\Users\<you>\.openclaw\openclaw.json.pre-wa-archive.*`.
+
+---
+
+## Appendix: OpenClaw running inside WSL2
+
+Use this only if your OpenClaw gateway runs in WSL2 (Linux on Windows) instead of natively. In that
+case the archive lives inside Linux:
+
+1. In your WSL terminal, follow the **Linux** steps in [README.md](README.md), including
+   `setup.sh`. Ignore its Claude desktop step: that config is the Linux one, which the Windows
+   Claude app doesn't read.
+2. On Windows, add the connector to `%APPDATA%\Claude\claude_desktop_config.json` so Claude starts
+   it through WSL. Replace `<linux-user>` with your WSL username:
+
+   ```json
+   {
+     "mcpServers": {
+       "whatsapp-archive": {
+         "command": "wsl.exe",
+         "args": ["-e", "python3", "-I", "/home/<linux-user>/WhatsAppArchive/whatsapp_mcp.py"]
+       }
+     }
+   }
+   ```
+
+   If WhatsAppArchive isn't in your default WSL distro, add `"-d", "<distro name>"` before `"-e"`.
+   `wsl -l -v` lists your distros.
+3. Quit and reopen Claude.
+
+OpenClaw's **Windows Hub** app runs its own app-managed WSL gateway. This guide assumes the
+PowerShell install from Step 2 instead.

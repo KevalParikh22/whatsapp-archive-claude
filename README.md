@@ -6,7 +6,7 @@ you can ask Claude "summarize today's WhatsApp groups" at any time.
 
 Nothing is ever sent to WhatsApp: no replies, no reactions, no read receipts.
 
-Works on **Linux and macOS**. Tested on Linux with OpenClaw 2026.11.10, Python 3.14 and the
+Works on **Linux and macOS**. **Windows users: follow [WINDOWS.md](WINDOWS.md)** (PowerShell setup script included). Tested on Linux with OpenClaw 2026.11.10, Python 3.14 and the
 Claude desktop app. The macOS steps in `setup.sh` haven't been tested on a Mac yet; reports welcome.
 
 **Privacy:** your messages never leave your machine except when you ask Claude about them. The
@@ -67,6 +67,7 @@ Claude desktop app (Chat tab, and Claude Code sessions)
 | `messages.db` | The archive (SQLite, WAL mode). Created by the plugin on the first message. |
 | `group_names.json` | Optional readable names for groups, created by `setup.sh` (git-ignored). Format: see `group_names.example.json`. Use `list_groups` in Claude to find each group's JID. |
 | `setup.sh` | One-command setup for Linux and macOS. |
+| `setup.ps1`, `WINDOWS.md` | Windows setup script and step-by-step guide. |
 | `summarize_today.py` | Optional manual one-off: writes `summaries/YYYY-MM-DD.md` using the `claude` CLI. Not scheduled. |
 
 ### Database

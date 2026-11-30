@@ -1,0 +1,5 @@
+# Keep LF everywhere so setup.sh and the Python/JS files work from a Windows checkout too
+* text=auto eol=lf
+# Windows scripts get CRLF
+*.ps1 text eol=crlf
+*.cmd text eol=crlf

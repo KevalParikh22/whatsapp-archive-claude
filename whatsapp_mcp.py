@@ -256,6 +256,10 @@ def handle(req):
 
 
 def main():
+    # MCP speaks UTF-8 JSON lines. Windows defaults to a legacy code page and \r\n line endings,
+    # which would break emoji/non-English messages, so pin both streams explicitly.
+    sys.stdin.reconfigure(encoding="utf-8", errors="replace")
+    sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     for line in sys.stdin:
         line = line.strip()
         if not line:
