@@ -9,7 +9,7 @@
 // Claim hooks fail open (a thrown error lets the agent run), so every handler
 // catches its own errors and always returns its blocking decision.
 
-import { DatabaseSync } from "node:sqlite";
+import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
@@ -17,10 +17,23 @@ import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
 const DB_PATH = join(homedir(), "WhatsAppArchive", "messages.db");
 const CHANNEL = "whatsapp";
 
+// OpenClaw runs on Node (CLI installs) or Bun (macOS menu bar app, Windows desktop app).
+// Use Node's built-in node:sqlite when present, otherwise Bun's bun:sqlite. Both support
+// exec() and prepare().run(...positional params), which is all this plugin uses.
+const requireBuiltin = createRequire(import.meta.url);
+function openSqlite(path) {
+  try {
+    const { DatabaseSync } = requireBuiltin("node:sqlite");
+    if (typeof DatabaseSync === "function") return new DatabaseSync(path);
+  } catch {}
+  const { Database } = requireBuiltin("bun:sqlite");
+  return new Database(path);
+}
+
 let db = null;
 function getDb() {
   if (db) return db;
-  const conn = new DatabaseSync(DB_PATH);
+  const conn = openSqlite(DB_PATH);
   conn.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA busy_timeout = 5000;

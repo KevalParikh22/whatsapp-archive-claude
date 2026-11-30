@@ -6,8 +6,8 @@ you can ask Claude "summarize today's WhatsApp groups" at any time.
 
 Nothing is ever sent to WhatsApp: no replies, no reactions, no read receipts.
 
-Works on **Linux and macOS**. **Windows users: follow [WINDOWS.md](WINDOWS.md)** (PowerShell setup script included). Tested on Linux with OpenClaw 2026.11.10, Python 3.14 and the
-Claude desktop app. The macOS steps in `setup.sh` haven't been tested on a Mac yet; reports welcome.
+Works on **Linux, macOS and Windows**. Step-by-step guides: **[MACOS.md](MACOS.md)** for Mac and **[WINDOWS.md](WINDOWS.md)** for Windows. Tested on Linux with OpenClaw 2026.11.10, Python 3.14 and the
+Claude desktop app. The macOS and Windows steps haven't been run on a real Mac or Windows PC yet; reports welcome.
 
 **Privacy:** your messages never leave your machine except when you ask Claude about them. The
 archive (`messages.db`), any summaries and `group_names.json` are git-ignored and never part of
@@ -45,6 +45,31 @@ To see what it would do without changing anything:
 When it finishes, quit and reopen Claude, then ask "Summarize today's WhatsApp groups."
 
 Prefer to do each step yourself? See [Set up on another machine](#set-up-on-another-machine).
+
+## macOS
+
+The full Mac walkthrough is in **[MACOS.md](MACOS.md)**. It covers the one-command install, each
+manual step, a safety section, Claude Code, troubleshooting and uninstalling. In short:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/KevalParikh22/whatsapp-archive-claude/main/install.sh | bash
+```
+
+Mac-specific things to know:
+
+- **Prerequisites:** Git and Python come from Homebrew (`brew install git python`) or Apple's
+  Command Line Tools (`xcode-select --install`). The Claude app installs with
+  `brew install --cask claude`.
+- **Folder location:** keep the project at `~/WhatsAppArchive`, not in Desktop, Documents,
+  Downloads or iCloud Drive. macOS privacy protection can stop Claude's connector from reading the
+  database there.
+- **Restart Claude with ⌘ Q**; closing the window isn't enough.
+- **Keep the Mac awake:** messages only arrive while it's awake and online.
+- **Where files are:**
+  - Claude's config: `~/Library/Application Support/Claude/claude_desktop_config.json`
+  - Connector logs: `~/Library/Logs/Claude/`
+- **OpenClaw menu bar app:** it runs its gateway on Bun instead of Node.js. The plugin supports
+  both, but the Terminal install of OpenClaw is the recommended, more tested route.
 
 ---
 
@@ -104,6 +129,7 @@ Claude desktop app (Chat tab, and Claude Code sessions)
 | `messages.db` | The archive (SQLite, WAL mode). Created by the plugin on the first message. |
 | `group_names.json` | Optional readable names for groups, created by `setup.sh` (git-ignored). Format: see `group_names.example.json`. Use `list_groups` in Claude to find each group's JID. |
 | `setup.sh` | One-command setup for Linux and macOS. |
+| `MACOS.md` | Step-by-step macOS guide. |
 | `setup.ps1`, `WINDOWS.md` | Windows setup script and step-by-step guide. |
 | `install.sh`, `install.ps1` | One-command installers (prerequisites + download + setup). |
 | `archive_db.py` | Creates the database (`init`) and shows what's in it (`status`). Run by the setup scripts. |

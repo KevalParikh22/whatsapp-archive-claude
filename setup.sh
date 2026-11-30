@@ -38,7 +38,7 @@ done
 
 if ! command -v openclaw >/dev/null 2>&1; then
   for d in "$HOME"/.nvm/versions/node/*/bin /opt/homebrew/bin /usr/local/bin "$HOME/.npm-global/bin" \
-           "$HOME/.local/bin" "$HOME/Library/pnpm" "$HOME/.local/share/pnpm"; do
+           "$HOME/.local/bin" "$HOME/.openclaw/bin" "$HOME/Library/pnpm" "$HOME/.local/share/pnpm"; do
     [[ -x "$d/openclaw" ]] && export PATH="$d:$PATH" && break
   done
 fi
